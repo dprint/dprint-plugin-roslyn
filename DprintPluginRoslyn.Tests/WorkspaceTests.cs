@@ -34,8 +34,8 @@ public class WorkspaceTests
         workspace.SetConfig(1, new(), new());
         var resolvedConfig = workspace.GetFormatters(1).GetResolvedConfig();
         Assert.That(resolvedConfig["csharp.indentBlock"], Is.EqualTo(true));
-        Assert.That(resolvedConfig["visualBasic.indentationSize"], Is.EqualTo(4));
-        Assert.That(resolvedConfig["csharp.newLine"], Is.EqualTo("auto"));
+        Assert.That(resolvedConfig["visualBasic.indentWidth"], Is.EqualTo(4));
+        Assert.That(resolvedConfig["csharp.newLineKind"], Is.EqualTo("auto"));
     }
 
     [TestCase("\r\n")]

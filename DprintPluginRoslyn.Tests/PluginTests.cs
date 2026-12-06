@@ -46,10 +46,10 @@ public class PluginTests
         Assert.That(ToString(plugin.GetConfigDiagnostics(1)), Is.EqualTo("[]"));
         var resolvedConfig = ToString(plugin.GetResolvedConfig(1));
         Assert.That(resolvedConfig, Does.Contain("""
-            "csharp.indentationSize":2
+            "csharp.indentWidth":2
             """.Trim()));
         Assert.That(resolvedConfig, Does.Contain("""
-            "csharp.newLine":"\n"
+            "csharp.newLineKind":"lf"
             """.Trim()));
         Assert.That(resolvedConfig, Does.Contain("""
             "csharp.indentBlock":false
@@ -58,8 +58,29 @@ public class PluginTests
             "csharp.labelPositioning":"noIndent"
             """.Trim()));
         Assert.That(resolvedConfig, Does.Contain("""
-            "visualBasic.indentationSize":3
+            "visualBasic.indentWidth":3
             """.Trim()));
+    }
+
+    [TestCase("lf")]
+    [TestCase("crlf")]
+    [TestCase("auto")]
+    public void GetResolvedConfig_UsedAsConfig_NoDiagnosticsAndSameConfig(string newLineKind)
+    {
+        var plugin = new Plugin();
+        plugin.RegisterConfig(1, ToBytes($$"""
+            {
+              "global": { "indentWidth": 2, "useTabs": true, "newLineKind": "{{newLineKind}}" },
+              "plugin": { "csharp.labelPositioning": "noIndent", "visualBasic.indentWidth": 3 }
+            }
+            """));
+        var resolvedConfig = ToString(plugin.GetResolvedConfig(1));
+
+        plugin.RegisterConfig(2, ToBytes($$"""{ "global": {}, "plugin": {{resolvedConfig}} }"""));
+
+        Assert.That(ToString(plugin.GetConfigDiagnostics(2)), Is.EqualTo("[]"));
+        Assert.That(ToString(plugin.GetResolvedConfig(2)), Is.EqualTo(resolvedConfig));
+        Assert.That(resolvedConfig, Does.Contain($"\"csharp.newLineKind\":\"{newLineKind}\""));
     }
 
     [Test]

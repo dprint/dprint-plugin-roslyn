@@ -137,11 +137,11 @@ public class WasmPluginTests
         var result = dir.Run("output-resolved-config");
         Assert.That(result.ExitCode, Is.Zero, result.Output);
         Assert.That(result.Output, Does.Contain("""
-            "csharp.newLine": "\r\n"
+            "csharp.newLineKind": "crlf"
             """.Trim()));
-        Assert.That(result.Output, Does.Contain("\"csharp.indentationSize\": 2"));
+        Assert.That(result.Output, Does.Contain("\"csharp.indentWidth\": 2"));
         Assert.That(result.Output, Does.Contain("\"csharp.labelPositioning\": \"noIndent\""));
-        Assert.That(result.Output, Does.Contain("\"visualBasic.indentationSize\": 3"));
+        Assert.That(result.Output, Does.Contain("\"visualBasic.indentWidth\": 3"));
     }
 
     [Test]

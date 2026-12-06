@@ -119,10 +119,11 @@ public static class ConfigurationHelpers
 
     public static IEnumerable<(string, object)> GetResolvedGlobalConfig(OptionSet options, string configPrefix, string language)
     {
-        yield return ($"{configPrefix}indentationSize", options.GetOption(FormattingOptions.IndentationSize, language)!);
-        yield return ($"{configPrefix}tabSize", options.GetOption(FormattingOptions.TabSize, language)!);
+        // use the keys HandleGlobalConfig reads so the resolved config can be pasted back in
+        // (the tab size isn't configurable on its own, it's always the indent width)
+        yield return ($"{configPrefix}indentWidth", options.GetOption(FormattingOptions.IndentationSize, language)!);
         yield return ($"{configPrefix}useTabs", options.GetOption(FormattingOptions.UseTabs, language)!);
-        yield return ($"{configPrefix}newLine", options.GetOption(FormattingOptions.NewLine, language)!);
+        yield return ($"{configPrefix}newLineKind", GetNewLineKindName(options.GetOption(FormattingOptions.NewLine, language)!));
     }
 
     public static IEnumerable<(string, object)> GetResolvedPluginConfig(OptionSet options, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] Type formattingOptionsType, string languageKeyPrefix)
@@ -155,6 +156,19 @@ public static class ConfigurationHelpers
             default:
                 context.AddDiagnostic(propertyName, $"Unknown new line kind: {newLineKind}");
                 return "\r\n";
+        }
+    }
+
+    private static string GetNewLineKindName(string newLine)
+    {
+        switch (newLine)
+        {
+            case "\n":
+                return "lf";
+            case "\r\n":
+                return "crlf";
+            default:
+                return AutoNewLine;
         }
     }
 }
