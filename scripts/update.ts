@@ -1,14 +1,17 @@
 /**
- * This script checks for any Roslyn updates and then automatically
- * publishes a new version of the plugin if so.
+ * Upgrades the NuGet packages, moves Roslyn to the version in the latest .NET
+ * SDK, and, when anything changed, runs the checks. It doesn't commit or
+ * publish anything: the daily maintenance automation runs this locally and
+ * does the fixing, review, PR, and release itself.
+ *
+ * Exits with 1 when the checks fail after an upgrade.
  *
  * Requires the WASI_SDK_PATH environment variable and dprint in order to
  * build and test the Wasm module.
  */
 import $ from "jsr:@david/dax@^0.47.0";
-import { aiFixRoslynUpdate } from "./ai_fix.ts";
 import { getLatestSdkRoslynVersion } from "./sdk_roslyn_version.ts";
-import { bumpVersion, csprojPath, publishVersion, rootDir } from "./utils.ts";
+import { csprojPath, rootDir } from "./utils.ts";
 
 const wasmPath = rootDir.join("DprintPluginRoslyn/bin/Release/net10.0/wasi-wasm/publish/dprint-plugin-roslyn.wasm");
 
@@ -38,53 +41,29 @@ const roslynVersion = getRoslynVersion();
 const isPatchBump = isPatchBumpOrSame(previousRoslynVersion, roslynVersion);
 $.log(`Found changes (Roslyn ${previousRoslynVersion} -> ${roslynVersion}).`);
 
-// Verify the update. New and removed formatting options need no changes
-// because they're found with reflection and the config schema is generated,
-// so only a failure gets an AI fix attempt.
+// new and removed formatting options need no changes because they're found
+// with reflection and the config schema is generated
 $.logStep("Running checks (test + wasm build + wasm test)...");
 const checks = await runChecks();
-
+const summary = previousRoslynVersion === roslynVersion
+  ? `Updated dependencies, Roslyn is unchanged at ${roslynVersion} (patch).`
+  : `Updated Roslyn ${previousRoslynVersion} -> ${roslynVersion} (${isPatchBump ? "patch" : "minor"}).`;
 if (!checks.passed) {
-  $.logStep("Update failed the checks — running AI fix...");
-  await aiFixRoslynUpdate({
-    fromVersion: previousRoslynVersion,
-    toVersion: roslynVersion,
-    // hand the failing output to the AI so it can go straight to fixing
-    // instead of re-running the checks just to rediscover the errors.
-    checkOutput: checks.output,
-    checkCommands: checkCommands().map((check) => check.description),
-  });
-
-  // the AI must leave the project in a passing state, otherwise fail the
-  // workflow (nothing gets published and the maintainer is notified).
-  $.logStep("Re-running checks after AI changes...");
-  await assertChecks();
+  $.log(checks.output);
+  $.logError("Error", `${summary} Checks failed.`);
+  Deno.exit(1);
 }
-
-if (Deno.args.includes("--skip-publish")) {
-  Deno.exit(0);
-}
-
-$.logStep("Committing Roslyn update commit...");
-await $`git add .`;
-const message = previousRoslynVersion === roslynVersion
-  ? "fix: update dependencies"
-  : `${isPatchBump ? "fix" : "feat"}: update to Roslyn ${roslynVersion}`;
-await $`git commit -m ${message}`;
-
-$.logStep("Bumping version...");
-const newVersion = bumpVersion(isPatchBump ? "patch" : "minor");
-await publishVersion(newVersion);
+$.log(`${summary} Checks passed.`);
 
 // the checks that must pass before publishing. The Wasm build and tests are
 // included because that is what actually ships and an update may only break
 // when compiled ahead of time. `inheritPiped` + `captureCombined` streams the
-// output to the CI log live while also capturing it so a failure can be handed
-// to the AI.
+// output live while also capturing it so the failures can be printed again at
+// the end.
 async function runChecks(): Promise<{ passed: boolean; output: string }> {
   const results = [];
-  for (const check of checkCommands()) {
-    const result = await check.run()
+  for (const command of checkCommands()) {
+    const result = await command()
       .stdout("inheritPiped")
       .stderr("inheritPiped")
       .captureCombined()
@@ -102,31 +81,14 @@ async function runChecks(): Promise<{ passed: boolean; output: string }> {
   };
 }
 
-// same checks as `runChecks`, but throws on the first failure so the workflow
-// aborts before anything is committed, tagged, or published.
-async function assertChecks(): Promise<void> {
-  for (const check of checkCommands()) {
-    await check.run();
-  }
-}
-
 // a function (not a top-level const) so it is hoisted -- `runChecks` is called
 // from top-level code above before a const declared here would be initialized.
 function checkCommands() {
   return [
-    {
-      // also updates the config schema for any options Roslyn added or removed
-      description: "UPDATE=1 dotnet test",
-      run: () => $`dotnet test`.env("UPDATE", "1"),
-    },
-    {
-      description: "dotnet publish DprintPluginRoslyn -c Release -r wasi-wasm",
-      run: () => $`dotnet publish DprintPluginRoslyn -c Release -r wasi-wasm`,
-    },
-    {
-      description: `DPRINT_ROSLYN_WASM_PATH=${wasmPath} dotnet test --filter TestCategory=Wasm`,
-      run: () => $`dotnet test --filter TestCategory=Wasm`.env("DPRINT_ROSLYN_WASM_PATH", wasmPath.toString()),
-    },
+    // also updates the config schema for any options Roslyn added or removed
+    () => $`dotnet test`.env("UPDATE", "1"),
+    () => $`dotnet publish DprintPluginRoslyn -c Release -r wasi-wasm`,
+    () => $`dotnet test --filter TestCategory=Wasm`.env("DPRINT_ROSLYN_WASM_PATH", wasmPath.toString()),
   ];
 }
 

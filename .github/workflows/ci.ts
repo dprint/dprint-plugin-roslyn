@@ -39,7 +39,6 @@ workflow({
         name: "Lint workflow generation",
         run: [
           "./.github/workflows/ci.ts --lint",
-          "./.github/workflows/check_updates.ts --lint",
           "./.github/workflows/release.ts --lint",
         ],
       },
