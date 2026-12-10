@@ -145,6 +145,7 @@ public class SchemaTests
             // the version is filled in when releasing
             writer.WriteString("$id", "https://plugins.dprint.dev/dprint/dprint-plugin-roslyn/0.0.0/schema.json");
             writer.WriteString("type", "object");
+            WritePluginPage(writer);
             WritePlayground(writer);
             WriteSections(writer);
             WriteDefinitions(writer);
@@ -153,6 +154,26 @@ public class SchemaTests
         }
 
         return Encoding.UTF8.GetString(stream.ToArray()).ReplaceLineEndings("\n") + "\n";
+    }
+
+    /// <summary>
+    /// Writes the plugin's details and the overview of its page on dprint.dev,
+    /// which are written in the schema file rather than generated.
+    /// </summary>
+    private static void WritePluginPage(Utf8JsonWriter writer)
+    {
+        var filePath = Path.Combine(GetRepositoryRootDir(), "deployment", "schema.json");
+        if (!File.Exists(filePath))
+            return;
+        using var existing = JsonDocument.Parse(File.ReadAllText(filePath));
+        foreach (var name in new[] { "x-plugin", "x-overview" })
+        {
+            if (existing.RootElement.TryGetProperty(name, out var value))
+            {
+                writer.WritePropertyName(name);
+                value.WriteTo(writer);
+            }
+        }
     }
 
     /// <summary>
