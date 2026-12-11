@@ -73,8 +73,8 @@ workflow({
         name: "Pre-release",
         if: isTag,
         run: [
-          "# update config schema to have version",
-          `sed -i 's/${pluginName}\\/0.0.0/${pluginName}\\/${getTagVersion.outputs.TAG_VERSION}/' deployment/schema.json`,
+          "# set the version of the config schema and add the overview of the plugin's page on dprint.dev",
+          `deno run -A --minimum-dependency-age=0 jsr:@dprint/automation@0.16.0/tasks/release-schema deployment/schema.json ${getTagVersion.outputs.TAG_VERSION} --npm @dprint/roslyn`,
           "# update the npm package to have version",
           "(cd deployment/npm && node setup.js sync-version)",
           "# create release notes",
