@@ -55,8 +55,7 @@ public static class ConfigurationHelpers
         foreach (var key in context.GetConfigKeys().Where(key => key.StartsWith(languageKeyPrefix)))
         {
             var value = context.RemoveValue(key);
-            var keyEnd = key.Substring(languageKeyPrefix.Length);
-            var formattingOptionsPropertyName = keyEnd.Substring(0, 1).ToUpper() + keyEnd.Substring(1); // convert to pascale case
+            var formattingOptionsPropertyName = UppercaseFirstChar(key.Substring(languageKeyPrefix.Length)); // convert to pascale case
 
             var propertyInfo = formattingOptionsType.GetProperty(formattingOptionsPropertyName);
             var optionObject = propertyInfo?.GetValue(null, null);
@@ -69,8 +68,7 @@ public static class ConfigurationHelpers
 
             if (value is string)
             {
-                var stringValue = (string)value;
-                stringValue = stringValue.Substring(0, 1).ToUpper() + stringValue.Substring(1);
+                var stringValue = UppercaseFirstChar((string)value);
                 if (!genericArgumentType.IsEnum)
                 {
                     AddMismatchedTypesDiagnostic(key, genericArgumentType, value);
@@ -170,5 +168,11 @@ public static class ConfigurationHelpers
             default:
                 return AutoNewLine;
         }
+    }
+
+    private static string UppercaseFirstChar(string text)
+    {
+        // an empty string is left as is so it gets a diagnostic instead of throwing
+        return text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text.Substring(1);
     }
 }
