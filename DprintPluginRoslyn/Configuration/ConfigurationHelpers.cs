@@ -55,7 +55,7 @@ public static class ConfigurationHelpers
         foreach (var key in context.GetConfigKeys().Where(key => key.StartsWith(languageKeyPrefix)))
         {
             var value = context.RemoveValue(key);
-            var formattingOptionsPropertyName = UppercaseFirstChar(key.Substring(languageKeyPrefix.Length)); // convert to pascale case
+            var formattingOptionsPropertyName = UppercaseFirstChar(key.AsSpan(languageKeyPrefix.Length)); // convert to pascale case
 
             var propertyInfo = formattingOptionsType.GetProperty(formattingOptionsPropertyName);
             var optionObject = propertyInfo?.GetValue(null, null);
@@ -135,7 +135,7 @@ public static class ConfigurationHelpers
 
         static string GetPropName(PropertyInfo prop, string languageKeyPrefix)
         {
-            return $"{languageKeyPrefix}{prop.Name.Substring(0, 1).ToLower()}{prop.Name.Substring(1)}";
+            return $"{languageKeyPrefix}{char.ToLowerInvariant(prop.Name[0])}{prop.Name.AsSpan(1)}";
         }
     }
 
@@ -170,9 +170,14 @@ public static class ConfigurationHelpers
         }
     }
 
-    private static string UppercaseFirstChar(string text)
+    private static string UppercaseFirstChar(ReadOnlySpan<char> text)
     {
-        // an empty string is left as is so it gets a diagnostic instead of throwing
-        return text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text.Substring(1);
+        // an empty string stays empty so it gets a diagnostic instead of throwing
+        if (text.IsEmpty)
+        {
+            return string.Empty;
+        }
+        var first = char.ToUpperInvariant(text[0]);
+        return string.Concat(new ReadOnlySpan<char>(in first), text[1..]);
     }
 }
