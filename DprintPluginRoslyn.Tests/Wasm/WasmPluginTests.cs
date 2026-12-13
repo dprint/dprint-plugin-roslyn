@@ -126,6 +126,22 @@ public class WasmPluginTests
     }
 
     [Test]
+    public void Fmt_EmptyStringConfig_Errors()
+    {
+        using var dir = CreateDirectory("""
+            "roslyn": { "csharp.labelPositioning": "", "csharp.": true }
+            """);
+        dir.WriteFile("file.cs", "namespace Test    {   }\n");
+
+        var result = dir.Run("fmt");
+        Assert.That(result.ExitCode, Is.Not.Zero);
+        Assert.That(result.Output, Does.Not.Contain("Unhandled exception"));
+        Assert.That(result.Output, Does.Contain("[dprint-plugin-roslyn]: Could not parse string '' to enum: Microsoft.CodeAnalysis.CSharp.Formatting.LabelPositionOptions (csharp.labelPositioning)"));
+        Assert.That(result.Output, Does.Contain("[dprint-plugin-roslyn]: Could not find property on CSharpFormattingOptions with name '' (csharp.)"));
+        Assert.That(dir.ReadFile("file.cs"), Is.EqualTo("namespace Test    {   }\n"));
+    }
+
+    [Test]
     public void OutputResolvedConfig_Outputs()
     {
         using var dir = CreateDirectory("""
