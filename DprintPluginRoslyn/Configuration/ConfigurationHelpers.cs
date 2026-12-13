@@ -73,10 +73,12 @@ public static class ConfigurationHelpers
                 {
                     AddMismatchedTypesDiagnostic(key, genericArgumentType, value);
                 }
-                else if (Enum.TryParse(genericArgumentType, stringValue, out var result))
+                // Enum.TryParse would also take a number (ex. "99") or a list of names (ex. "Ignore, Remove"),
+                // which can be a value the enum doesn't have, so this only takes the name of a value
+                else if (Enum.IsDefined(genericArgumentType, stringValue))
                 {
                     IOption option = (IOption)optionObject;
-                    context.ChangeOption(new OptionKey(option), result!);
+                    context.ChangeOption(new OptionKey(option), Enum.Parse(genericArgumentType, stringValue));
                 }
                 else
                 {

@@ -142,6 +142,33 @@ public class WasmPluginTests
     }
 
     [Test]
+    public void Fmt_EnumConfig_UsesValue()
+    {
+        using var dir = CreateDirectory("""
+            "roslyn": { "csharp.labelPositioning": "leftMost", "csharp.spacingAroundBinaryOperator": "remove" }
+            """);
+        dir.WriteFile("file.cs", "class Test\n{\n    void Method()\n    {\n    label:\n        var x = 1 + 2;\n    }\n}\n");
+
+        Assert.That(dir.Run("fmt").ExitCode, Is.Zero);
+        Assert.That(dir.ReadFile("file.cs"), Is.EqualTo("class Test\n{\n    void Method()\n    {\nlabel:\n        var x = 1+2;\n    }\n}\n"));
+    }
+
+    [Test]
+    public void Fmt_EnumConfigNotName_Errors()
+    {
+        using var dir = CreateDirectory("""
+            "roslyn": { "csharp.labelPositioning": "99", "csharp.spacingAroundBinaryOperator": "Ignore, Remove" }
+            """);
+        dir.WriteFile("file.cs", "namespace Test    {   }\n");
+
+        var result = dir.Run("fmt");
+        Assert.That(result.ExitCode, Is.Not.Zero);
+        Assert.That(result.Output, Does.Contain("[dprint-plugin-roslyn]: Could not parse string '99' to enum: Microsoft.CodeAnalysis.CSharp.Formatting.LabelPositionOptions (csharp.labelPositioning)"));
+        Assert.That(result.Output, Does.Contain("[dprint-plugin-roslyn]: Could not parse string 'Ignore, Remove' to enum: Microsoft.CodeAnalysis.CSharp.Formatting.BinaryOperatorSpacingOptions (csharp.spacingAroundBinaryOperator)"));
+        Assert.That(dir.ReadFile("file.cs"), Is.EqualTo("namespace Test    {   }\n"));
+    }
+
+    [Test]
     public void OutputResolvedConfig_Outputs()
     {
         using var dir = CreateDirectory("""
