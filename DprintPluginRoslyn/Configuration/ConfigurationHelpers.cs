@@ -69,12 +69,12 @@ public static class ConfigurationHelpers
             if (value is string)
             {
                 var stringValue = UppercaseFirstChar((string)value);
+                // an enum value is only taken by its name, since Enum.TryParse would also take a number (ex. "99")
+                // or a list of names (ex. "Ignore, Remove"), which can be a value the enum doesn't have
                 if (!genericArgumentType.IsEnum)
                 {
                     AddMismatchedTypesDiagnostic(key, genericArgumentType, value);
                 }
-                // Enum.TryParse would also take a number (ex. "99") or a list of names (ex. "Ignore, Remove"),
-                // which can be a value the enum doesn't have, so this only takes the name of a value
                 else if (Enum.IsDefined(genericArgumentType, stringValue))
                 {
                     IOption option = (IOption)optionObject;

@@ -73,6 +73,8 @@ public class ConfigurationHelperTests
     [TestCase("csharp.labelPositioning", "99", "LabelPositionOptions")]
     [TestCase("csharp.labelPositioning", "1", "LabelPositionOptions")]
     [TestCase("csharp.spacingAroundBinaryOperator", "Ignore, Remove", "BinaryOperatorSpacingOptions")]
+    [TestCase("csharp.labelPositioning", "oneLess ", "LabelPositionOptions")]
+    [TestCase("csharp.labelPositioning", " OneLess", "LabelPositionOptions")]
     public void HandlePluginConfig_EnumValueNotName_Diagnostics(string key, string value, string enumName)
     {
         var pluginConfig = new Dictionary<string, object>()
