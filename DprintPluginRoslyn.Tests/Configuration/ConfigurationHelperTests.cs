@@ -68,4 +68,25 @@ public class ConfigurationHelperTests
         Assert.That(diagnostics[2].Message, Is.EqualTo("Could not find property on CSharpFormattingOptions with name ''"));
         Assert.That(pluginConfig.Count, Is.EqualTo(0)); // should have cleared the plugin config
     }
+
+    // Enum.TryParse takes these, but they aren't the name of a value
+    [TestCase("csharp.labelPositioning", "99", "LabelPositionOptions")]
+    [TestCase("csharp.labelPositioning", "1", "LabelPositionOptions")]
+    [TestCase("csharp.spacingAroundBinaryOperator", "Ignore, Remove", "BinaryOperatorSpacingOptions")]
+    [TestCase("csharp.labelPositioning", "oneLess ", "LabelPositionOptions")]
+    [TestCase("csharp.labelPositioning", " OneLess", "LabelPositionOptions")]
+    public void HandlePluginConfig_EnumValueNotName_Diagnostics(string key, string value, string enumName)
+    {
+        var pluginConfig = new Dictionary<string, object>()
+        {
+            { key, value },
+        };
+        var context = new ConfigurationResolutionContext(pluginConfig, new PluginOptionSet());
+        ConfigurationHelpers.HandlePluginConfig(context, typeof(CSharpFormattingOptions), "csharp.");
+        var diagnostics = context.GetDiagnostics().ToList();
+        Assert.That(diagnostics.Count, Is.EqualTo(1));
+        Assert.That(diagnostics[0].PropertyName, Is.EqualTo(key));
+        Assert.That(diagnostics[0].Message, Is.EqualTo($"Could not parse string '{value}' to enum: Microsoft.CodeAnalysis.CSharp.Formatting.{enumName}"));
+        Assert.That(pluginConfig.Count, Is.EqualTo(0)); // should have cleared the plugin config
+    }
 }
