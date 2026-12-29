@@ -7,8 +7,12 @@ const wasmPath = path.join(
   rootDir,
   "DprintPluginRoslyn/bin/Release/net10.0/wasi-wasm/publish/dprint-plugin-roslyn.wasm",
 );
+const pluginWasmPath = path.join(__dirname, "plugin.wasm");
 // dprint resolves `npm:@dprint/roslyn@<version>` to the plugin.wasm at the root of the package
-fs.copyFileSync(wasmPath, path.join(__dirname, "plugin.wasm"));
+// skip copying when plugin.wasm is already present from a downloaded build artifact
+if (fs.existsSync(wasmPath) || !fs.existsSync(pluginWasmPath)) {
+  fs.copyFileSync(wasmPath, pluginWasmPath);
+}
 fs.copyFileSync(path.join(rootDir, "LICENSE"), path.join(__dirname, "LICENSE"));
 
 if (args.length > 0) {

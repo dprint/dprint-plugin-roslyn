@@ -1,114 +1,31 @@
 #!/usr/bin/env -S deno run -A
-import { conditions, step, workflow } from "jsr:@david/gagen@^0.5.0";
-import { buildWasmCommand, setupDotnetStep, setupWasmSteps, testWasmCommand, wasmPath } from "./common.ts";
-
-const pluginName = "roslyn";
-
-const isTag = conditions.isTag();
-
-const getTagVersion = step({
-  id: "get_tag_version",
-  name: "Get tag version",
-  if: isTag,
-  run: "echo TAG_VERSION=${GITHUB_REF/refs\\/tags\\//} >> $GITHUB_OUTPUT",
-  outputs: ["TAG_VERSION"],
-});
+import { workflow } from "npm:gagen@0.10.0";
+import { buildAndTestSteps, setupBuildSteps } from "./common.ts";
 
 workflow({
   name: "CI",
   on: {
     pull_request: { branches: ["main"] },
-    push: { branches: ["main"], tags: ["*"] },
+    push: { branches: ["main"] },
+  },
+  permissions: { contents: "read" },
+  concurrency: {
+    // https://stackoverflow.com/a/72408109/188246
+    group: "${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}",
+    cancelInProgress: true,
   },
   jobs: [{
     id: "build",
-    name: "test_release",
+    name: "build",
     // the NativeAOT-LLVM compiler is only published for Linux and Windows hosts
     runsOn: "ubuntu-latest",
-    // id-token: write is required for npm --provenance
-    permissions: { contents: "write", "id-token": "write" },
     steps: [
-      { name: "Checkout", uses: "actions/checkout@v6" },
-      { uses: "denoland/setup-deno@v2" },
-      setupDotnetStep,
-      {
-        uses: "actions/setup-node@v6",
-        with: { "node-version": "24.x", "registry-url": "https://registry.npmjs.org" },
-      },
+      ...setupBuildSteps,
       {
         name: "Lint workflow generation",
-        run: [
-          "./.github/workflows/ci.ts --lint",
-          "./.github/workflows/release.ts --lint",
-        ],
+        run: "deno run -A npm:gagen@0.10.0 --lint",
       },
-      { name: "Test", run: "dotnet test" },
-      ...setupWasmSteps,
-      { name: "Build Wasm", run: buildWasmCommand },
-      // adds the outputs of the code examples to the config schema, which also
-      // checks that the plugin accepts every property in it
-      {
-        name: "Generate config schema",
-        run: [
-          "deno run -A --minimum-dependency-age=0 jsr:@dprint/automation@0.14.4/tasks/publish-schema",
-          `${wasmPath} deployment/schema.json --extension cs`,
-        ].join(" "),
-      },
-      {
-        name: "Test Wasm",
-        env: { DPRINT_ROSLYN_WASM_PATH: `\${{ github.workspace }}/${wasmPath}` },
-        run: testWasmCommand,
-      },
-      {
-        name: "Setup and test npm deployment",
-        run: [
-          "cd deployment/npm",
-          "npm install",
-          "node setup.js",
-          "npm run test",
-        ],
-      },
-      getTagVersion,
-      {
-        name: "Pre-release",
-        if: isTag,
-        run: [
-          "# set the version of the config schema and add the overview of the plugin's page on dprint.dev",
-          `deno run -A --minimum-dependency-age=0 jsr:@dprint/automation@0.16.0/tasks/release-schema deployment/schema.json ${getTagVersion.outputs.TAG_VERSION} --npm @dprint/roslyn`,
-          "# update the npm package to have version",
-          "(cd deployment/npm && node setup.js sync-version)",
-          "# create release notes",
-          `deno run -A ./scripts/generate_release_notes.ts ${getTagVersion.outputs.TAG_VERSION} > \${{ github.workspace }}-CHANGELOG.txt`,
-        ],
-      },
-      {
-        name: "Release",
-        if: isTag,
-        // gh uploads the assets to a draft and then publishes it, which immutable releases require
-        env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" },
-        run: [
-          `gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME"`,
-          "--notes-file ${{ github.workspace }}-CHANGELOG.txt",
-          "deployment/npm/plugin.wasm",
-          "deployment/schema.json",
-        ].join(" \\\n  "),
-      },
-      {
-        // npm trusted publishing (OIDC) requires npm >= 11.5.1.
-        name: "Upgrade npm",
-        if: isTag,
-        run: "npm install --global npm@latest",
-      },
-      {
-        name: "Publish npm package",
-        if: isTag,
-        // publish from within the directory because npm treats a path
-        // like "deployment/npm" as a GitHub repository
-        run: [
-          "cd deployment/npm",
-          "npm publish --access public --provenance",
-        ],
-      },
+      ...buildAndTestSteps,
     ],
   }],
 }).writeOrLint({
