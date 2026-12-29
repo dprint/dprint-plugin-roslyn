@@ -18,7 +18,7 @@ export function bumpVersion(kind: "patch" | "minor") {
   return newVersion;
 }
 
-/** Commits the version bump and pushes it along with a tag, which the CI workflow publishes. */
+/** Commits the version bump and pushes it along with a tag, which the publish workflow publishes. */
 export async function publishVersion(version: string) {
   $.logStep(`Committing and publishing ${version}...`);
   await $`git add .`.cwd(rootDir);

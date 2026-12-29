@@ -8,15 +8,15 @@ on:
   push:
     branches:
       - main
-    tags:
-      - '*'
+permissions:
+  contents: read
+concurrency:
+  group: '${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}'
+  cancel-in-progress: true
 jobs:
   build:
-    name: test_release
+    name: build
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      id-token: write
     steps:
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
@@ -27,11 +27,8 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24.x
-          registry-url: 'https://registry.npmjs.org'
       - name: Lint workflow generation
-        run: |-
-          ./.github/workflows/ci.ts --lint
-          ./.github/workflows/release.ts --lint
+        run: 'deno run -A npm:gagen@0.10.0 --lint'
       - name: Test
         run: dotnet test
       - name: Install WASI SDK
@@ -56,33 +53,3 @@ jobs:
           npm install
           node setup.js
           npm run test
-      - name: Get tag version
-        id: get_tag_version
-        if: 'startsWith(github.ref, ''refs/tags/'')'
-        run: 'echo TAG_VERSION=${GITHUB_REF/refs\/tags\//} >> $GITHUB_OUTPUT'
-      - name: Pre-release
-        if: 'startsWith(github.ref, ''refs/tags/'')'
-        run: |-
-          # set the version of the config schema and add the overview of the plugin's page on dprint.dev
-          deno run -A --minimum-dependency-age=0 jsr:@dprint/automation@0.16.0/tasks/release-schema deployment/schema.json ${{ steps.get_tag_version.outputs.TAG_VERSION }} --npm @dprint/roslyn
-          # update the npm package to have version
-          (cd deployment/npm && node setup.js sync-version)
-          # create release notes
-          deno run -A ./scripts/generate_release_notes.ts ${{ steps.get_tag_version.outputs.TAG_VERSION }} > ${{ github.workspace }}-CHANGELOG.txt
-      - name: Release
-        if: 'startsWith(github.ref, ''refs/tags/'')'
-        env:
-          GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}'
-        run: |-
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" \
-            --notes-file ${{ github.workspace }}-CHANGELOG.txt \
-            deployment/npm/plugin.wasm \
-            deployment/schema.json
-      - name: Upgrade npm
-        if: 'startsWith(github.ref, ''refs/tags/'')'
-        run: npm install --global npm@latest
-      - name: Publish npm package
-        if: 'startsWith(github.ref, ''refs/tags/'')'
-        run: |-
-          cd deployment/npm
-          npm publish --access public --provenance

@@ -55,4 +55,4 @@ The plugin is compiled to a Wasm module using [NativeAOT-LLVM](https://github.co
 
 ### Releasing
 
-Run the [release workflow](https://github.com/dprint/dprint-plugin-roslyn/actions/workflows/release.generated.yml), which bumps the version and pushes a tag. The CI workflow then publishes the GitHub release and the npm package for the tag.
+Run the [release workflow](https://github.com/dprint/dprint-plugin-roslyn/actions/workflows/release.generated.yml), which bumps the version and pushes a tag. The publish workflow then publishes the GitHub release and the npm package for the tag.

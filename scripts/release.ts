@@ -1,6 +1,6 @@
 /**
  * Bumps the version of the plugin then commits, tags, and pushes it, which
- * causes the CI workflow to publish the release.
+ * causes the publish workflow to publish the release.
  */
 import { bumpVersion, publishVersion } from "./utils.ts";
 
